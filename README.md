@@ -495,9 +495,9 @@ MIT License - см. файл [LICENSE](LICENSE)
 
 ## 📞 Поддержка
 
-- 📧 Email: support@savevideobot.com
-- 💬 Telegram: @savevideobot_support
-- 🐛 Issues: [GitHub Issues](https://github.com/yourusername/savevideobot/issues)
+- 📧 Email: Denis@GNekrasov.ru
+- 💬 Telegram: @RoXyGeNOFF
+- 🐛 Issues: [GitHub Issues](https://github.com/RoXyGenOFF/SaveVideoBot/issues)
 
 ## 🙏 Благодарности
 
@@ -509,3 +509,4 @@ MIT License - см. файл [LICENSE](LICENSE)
 ---
 
 **⭐ Если проект вам понравился, поставьте звезду!**
+
