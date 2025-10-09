@@ -1,1 +1,46 @@
-
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: savevideobot-config
+  namespace: savevideobot
+data:
+  # Bot Configuration
+  BOT_MODE: "webhook"
+  WEBHOOK_PATH: "/webhook"
+  
+  # Database Configuration
+  POSTGRES_HOST: "postgres-service"
+  POSTGRES_PORT: "5432"
+  POSTGRES_USER: "user"
+  POSTGRES_DB: "botdb"
+  
+  # Redis Configuration
+  REDIS_HOST: "redis-service"
+  REDIS_PORT: "6379"
+  REDIS_DB: "0"
+  
+  # Server Configuration
+  HOST: "0.0.0.0"
+  PORT: "8000"
+  DEBUG: "false"
+  
+  # yt-dlp Configuration
+  YT_DLP_OPTS: "--no-warnings -f best"
+  MAX_FILE_SIZE: "500000000"
+  DOWNLOAD_TIMEOUT: "300"
+  
+  # Rate Limiting
+  RATE_LIMIT_REQUESTS: "10"
+  RATE_LIMIT_WINDOW: "60"
+  
+  # File Management
+  TEMP_DIR: "/tmp/savevideobot"
+  FILE_CLEANUP_INTERVAL: "900"
+  
+  # Monitoring
+  ENABLE_METRICS: "true"
+  METRICS_PORT: "9090"
+  
+  # Logging
+  LOG_LEVEL: "INFO"
+  LOG_FORMAT: "json"

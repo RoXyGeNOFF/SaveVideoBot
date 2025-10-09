@@ -1,0 +1,379 @@
+---
+# SaveVideoBot Application Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: savevideobot-app
+  namespace: savevideobot
+  labels:
+    app: savevideobot-app
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: savevideobot-app
+  template:
+    metadata:
+      labels:
+        app: savevideobot-app
+    spec:
+      containers:
+      - name: app
+        image: ghcr.io/roxygenoff/savevideobot:latest
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 8000
+          name: http
+        - containerPort: 9090
+          name: metrics
+        env:
+        - name: BOT_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: savevideobot-secrets
+              key: BOT_TOKEN
+        - name: ADMIN_ID
+          valueFrom:
+            secretKeyRef:
+              name: savevideobot-secrets
+              key: ADMIN_ID
+        - name: POSTGRES_URL
+          valueFrom:
+            secretKeyRef:
+              name: savevideobot-secrets
+              key: POSTGRES_URL
+        - name: REDIS_URL
+          valueFrom:
+            secretKeyRef:
+              name: savevideobot-secrets
+              key: REDIS_URL
+        - name: WEBHOOK_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: savevideobot-secrets
+              key: WEBHOOK_SECRET
+        - name: BOT_MODE
+          valueFrom:
+            configMapKeyRef:
+              name: savevideobot-config
+              key: BOT_MODE
+        - name: WEBHOOK_PATH
+          valueFrom:
+            configMapKeyRef:
+              name: savevideobot-config
+              key: WEBHOOK_PATH
+        - name: HOST
+          valueFrom:
+            configMapKeyRef:
+              name: savevideobot-config
+              key: HOST
+        - name: PORT
+          valueFrom:
+            configMapKeyRef:
+              name: savevideobot-config
+              key: PORT
+        - name: DEBUG
+          valueFrom:
+            configMapKeyRef:
+              name: savevideobot-config
+              key: DEBUG
+        - name: YT_DLP_OPTS
+          valueFrom:
+            configMapKeyRef:
+              name: savevideobot-config
+              key: YT_DLP_OPTS
+        - name: MAX_FILE_SIZE
+          valueFrom:
+            configMapKeyRef:
+              name: savevideobot-config
+              key: MAX_FILE_SIZE
+        - name: DOWNLOAD_TIMEOUT
+          valueFrom:
+            configMapKeyRef:
+              name: savevideobot-config
+              key: DOWNLOAD_TIMEOUT
+        - name: RATE_LIMIT_REQUESTS
+          valueFrom:
+            configMapKeyRef:
+              name: savevideobot-config
+              key: RATE_LIMIT_REQUESTS
+        - name: RATE_LIMIT_WINDOW
+          valueFrom:
+            configMapKeyRef:
+              name: savevideobot-config
+              key: RATE_LIMIT_WINDOW
+        - name: TEMP_DIR
+          valueFrom:
+            configMapKeyRef:
+              name: savevideobot-config
+              key: TEMP_DIR
+        - name: FILE_CLEANUP_INTERVAL
+          valueFrom:
+            configMapKeyRef:
+              name: savevideobot-config
+              key: FILE_CLEANUP_INTERVAL
+        - name: ENABLE_METRICS
+          valueFrom:
+            configMapKeyRef:
+              name: savevideobot-config
+              key: ENABLE_METRICS
+        - name: METRICS_PORT
+          valueFrom:
+            configMapKeyRef:
+              name: savevideobot-config
+              key: METRICS_PORT
+        - name: LOG_LEVEL
+          valueFrom:
+            configMapKeyRef:
+              name: savevideobot-config
+              key: LOG_LEVEL
+        - name: LOG_FORMAT
+          valueFrom:
+            configMapKeyRef:
+              name: savevideobot-config
+              key: LOG_FORMAT
+        volumeMounts:
+        - name: temp-storage
+          mountPath: /tmp/savevideobot
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "500m"
+          limits:
+            memory: "1Gi"
+            cpu: "1000m"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+      volumes:
+      - name: temp-storage
+        emptyDir:
+          sizeLimit: 1Gi
+      restartPolicy: Always
+
+---
+# Celery Worker Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: savevideobot-celery-worker
+  namespace: savevideobot
+  labels:
+    app: savevideobot-celery-worker
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: savevideobot-celery-worker
+  template:
+    metadata:
+      labels:
+        app: savevideobot-celery-worker
+    spec:
+      containers:
+      - name: celery-worker
+        image: ghcr.io/roxygenoff/savevideobot:latest
+        imagePullPolicy: Always
+        command: ["celery", "-A", "app.celery_app", "worker", "--loglevel=info", "--queues=downloads,cleanup"]
+        env:
+        - name: BOT_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: savevideobot-secrets
+              key: BOT_TOKEN
+        - name: ADMIN_ID
+          valueFrom:
+            secretKeyRef:
+              name: savevideobot-secrets
+              key: ADMIN_ID
+        - name: POSTGRES_URL
+          valueFrom:
+            secretKeyRef:
+              name: savevideobot-secrets
+              key: POSTGRES_URL
+        - name: REDIS_URL
+          valueFrom:
+            secretKeyRef:
+              name: savevideobot-secrets
+              key: REDIS_URL
+        - name: YT_DLP_OPTS
+          valueFrom:
+            configMapKeyRef:
+              name: savevideobot-config
+              key: YT_DLP_OPTS
+        - name: MAX_FILE_SIZE
+          valueFrom:
+            configMapKeyRef:
+              name: savevideobot-config
+              key: MAX_FILE_SIZE
+        - name: DOWNLOAD_TIMEOUT
+          valueFrom:
+            configMapKeyRef:
+              name: savevideobot-config
+              key: DOWNLOAD_TIMEOUT
+        - name: TEMP_DIR
+          valueFrom:
+            configMapKeyRef:
+              name: savevideobot-config
+              key: TEMP_DIR
+        - name: FILE_CLEANUP_INTERVAL
+          valueFrom:
+            configMapKeyRef:
+              name: savevideobot-config
+              key: FILE_CLEANUP_INTERVAL
+        - name: LOG_LEVEL
+          valueFrom:
+            configMapKeyRef:
+              name: savevideobot-config
+              key: LOG_LEVEL
+        - name: LOG_FORMAT
+          valueFrom:
+            configMapKeyRef:
+              name: savevideobot-config
+              key: LOG_FORMAT
+        volumeMounts:
+        - name: temp-storage
+          mountPath: /tmp/savevideobot
+        resources:
+          requests:
+            memory: "1Gi"
+            cpu: "1000m"
+          limits:
+            memory: "2Gi"
+            cpu: "2000m"
+      volumes:
+      - name: temp-storage
+        emptyDir:
+          sizeLimit: 2Gi
+      restartPolicy: Always
+
+---
+# Celery Beat Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: savevideobot-celery-beat
+  namespace: savevideobot
+  labels:
+    app: savevideobot-celery-beat
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: savevideobot-celery-beat
+  template:
+    metadata:
+      labels:
+        app: savevideobot-celery-beat
+    spec:
+      containers:
+      - name: celery-beat
+        image: ghcr.io/roxygenoff/savevideobot:latest
+        imagePullPolicy: Always
+        command: ["celery", "-A", "app.celery_app", "beat", "--loglevel=info"]
+        env:
+        - name: POSTGRES_URL
+          valueFrom:
+            secretKeyRef:
+              name: savevideobot-secrets
+              key: POSTGRES_URL
+        - name: REDIS_URL
+          valueFrom:
+            secretKeyRef:
+              name: savevideobot-secrets
+              key: REDIS_URL
+        - name: TEMP_DIR
+          valueFrom:
+            configMapKeyRef:
+              name: savevideobot-config
+              key: TEMP_DIR
+        - name: FILE_CLEANUP_INTERVAL
+          valueFrom:
+            configMapKeyRef:
+              name: savevideobot-config
+              key: FILE_CLEANUP_INTERVAL
+        - name: LOG_LEVEL
+          valueFrom:
+            configMapKeyRef:
+              name: savevideobot-config
+              key: LOG_LEVEL
+        - name: LOG_FORMAT
+          valueFrom:
+            configMapKeyRef:
+              name: savevideobot-config
+              key: LOG_FORMAT
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+      restartPolicy: Always
+
+---
+# Flower Deployment (Celery Monitoring)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: savevideobot-flower
+  namespace: savevideobot
+  labels:
+    app: savevideobot-flower
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: savevideobot-flower
+  template:
+    metadata:
+      labels:
+        app: savevideobot-flower
+    spec:
+      containers:
+      - name: flower
+        image: ghcr.io/roxygenoff/savevideobot:latest
+        imagePullPolicy: Always
+        command: ["celery", "-A", "app.celery_app", "flower", "--port=5555"]
+        ports:
+        - containerPort: 5555
+          name: flower
+        env:
+        - name: REDIS_URL
+          valueFrom:
+            secretKeyRef:
+              name: savevideobot-secrets
+              key: REDIS_URL
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        livenessProbe:
+          httpGet:
+            path: /
+            port: 5555
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 5555
+          initialDelaySeconds: 5
+          periodSeconds: 5
+      restartPolicy: Always

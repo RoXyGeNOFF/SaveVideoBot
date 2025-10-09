@@ -1,0 +1,41 @@
+---
+# SaveVideoBot Application Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: savevideobot-service
+  namespace: savevideobot
+  labels:
+    app: savevideobot-app
+spec:
+  selector:
+    app: savevideobot-app
+  ports:
+  - name: http
+    port: 80
+    targetPort: 8000
+    protocol: TCP
+  - name: metrics
+    port: 9090
+    targetPort: 9090
+    protocol: TCP
+  type: ClusterIP
+
+---
+# Flower Service (Celery Monitoring)
+apiVersion: v1
+kind: Service
+metadata:
+  name: savevideobot-flower-service
+  namespace: savevideobot
+  labels:
+    app: savevideobot-flower
+spec:
+  selector:
+    app: savevideobot-flower
+  ports:
+  - name: flower
+    port: 5555
+    targetPort: 5555
+    protocol: TCP
+  type: ClusterIP

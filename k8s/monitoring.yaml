@@ -1,0 +1,85 @@
+---
+# ServiceMonitor for Prometheus
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: savevideobot-monitor
+  namespace: savevideobot
+  labels:
+    app: savevideobot-app
+spec:
+  selector:
+    matchLabels:
+      app: savevideobot-app
+  endpoints:
+  - port: metrics
+    path: /metrics
+    interval: 30s
+    scrapeTimeout: 10s
+
+---
+# PrometheusRule for alerting
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: savevideobot-alerts
+  namespace: savevideobot
+  labels:
+    app: savevideobot
+spec:
+  groups:
+  - name: savevideobot.rules
+    rules:
+    - alert: SaveVideoBotDown
+      expr: up{job="savevideobot-service"} == 0
+      for: 1m
+      labels:
+        severity: critical
+      annotations:
+        summary: "SaveVideoBot is down"
+        description: "SaveVideoBot has been down for more than 1 minute."
+    
+    - alert: HighErrorRate
+      expr: rate(savevideobot_download_requests_total{status="failed"}[5m]) > 0.1
+      for: 2m
+      labels:
+        severity: warning
+      annotations:
+        summary: "High error rate detected"
+        description: "Error rate is above 10% for the last 5 minutes."
+    
+    - alert: HighMemoryUsage
+      expr: container_memory_usage_bytes{pod=~"savevideobot-.*"} / container_spec_memory_limit_bytes > 0.9
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: "High memory usage"
+        description: "Memory usage is above 90% for more than 5 minutes."
+    
+    - alert: HighCPUUsage
+      expr: rate(container_cpu_usage_seconds_total{pod=~"savevideobot-.*"}[5m]) > 0.8
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: "High CPU usage"
+        description: "CPU usage is above 80% for more than 5 minutes."
+    
+    - alert: DatabaseConnectionFailed
+      expr: up{job="postgres-service"} == 0
+      for: 1m
+      labels:
+        severity: critical
+      annotations:
+        summary: "Database connection failed"
+        description: "Cannot connect to PostgreSQL database."
+    
+    - alert: RedisConnectionFailed
+      expr: up{job="redis-service"} == 0
+      for: 1m
+      labels:
+        severity: critical
+      annotations:
+        summary: "Redis connection failed"
+        description: "Cannot connect to Redis cache."
