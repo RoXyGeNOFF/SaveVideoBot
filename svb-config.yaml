@@ -1,0 +1,142 @@
+# SaveVideoBot CLI Configuration
+# Configuration file for CLI launcher
+
+# Default settings
+defaults:
+  bot_mode: "polling"
+  log_level: "INFO"
+  concurrency: 4
+  build_target: "prod"
+
+# Docker settings
+docker:
+  compose_files:
+    dev: "docker-compose.dev.yml"
+    prod: "docker-compose.yml"
+  
+  images:
+    dev: "savevideobot:dev"
+    prod: "savevideobot:latest"
+  
+  networks:
+    - "savevideobot_network"
+
+# Kubernetes settings
+kubernetes:
+  namespace: "savevideobot"
+  manifests_dir: "k8s"
+  
+  services:
+    app: "savevideobot-app"
+    worker: "savevideobot-celery-worker"
+    beat: "savevideobot-celery-beat"
+    flower: "savevideobot-flower"
+  
+  ports:
+    app: 8000
+    flower: 5555
+    metrics: 9090
+
+# Helm settings
+helm:
+  chart_name: "savevideobot"
+  chart_path: "helm/savevideobot"
+  release_name: "savevideobot"
+  
+  values:
+    replicaCount: 2
+    image:
+      repository: "ghcr.io/yourusername/savevideobot"
+      tag: "latest"
+    service:
+      type: "ClusterIP"
+      port: 80
+
+# Database settings
+database:
+  migrations_dir: "alembic"
+  backup_dir: "backups"
+  
+  commands:
+    migrate: ["alembic", "upgrade", "head"]
+    create_migration: ["alembic", "revision", "--autogenerate"]
+    reset: ["alembic", "downgrade", "base"]
+
+# Monitoring settings
+monitoring:
+  endpoints:
+    health: "/health"
+    metrics: "/metrics"
+    stats: "/api/stats"
+  
+  services:
+    - name: "app"
+      port: 8000
+      health_check: "/health"
+    - name: "flower"
+      port: 5555
+      health_check: "/"
+
+# Logging settings
+logging:
+  levels:
+    - "DEBUG"
+    - "INFO"
+    - "WARNING"
+    - "ERROR"
+    - "CRITICAL"
+  
+  formats:
+    - "text"
+    - "json"
+  
+  colors:
+    DEBUG: "blue"
+    INFO: "green"
+    WARNING: "yellow"
+    ERROR: "red"
+    CRITICAL: "magenta"
+
+# Development settings
+development:
+  auto_reload: true
+  debug: true
+  hot_reload: true
+  
+  watch_dirs:
+    - "app/"
+    - "tests/"
+  
+  ignore_patterns:
+    - "*.pyc"
+    - "__pycache__/"
+    - ".git/"
+    - "*.log"
+
+# Production settings
+production:
+  auto_reload: false
+  debug: false
+  hot_reload: false
+  
+  security:
+    ssl_redirect: true
+    secure_headers: true
+    rate_limiting: true
+
+# Aliases for common commands
+aliases:
+  start: "dev"
+  run: "prod"
+  up: "prod"
+  down: "stop"
+  restart: "restart"
+  logs: "logs"
+  status: "status"
+  build: "build"
+  test: "test"
+  lint: "lint"
+  migrate: "migrate"
+  deploy: "k8s-deploy"
+  k8s: "k8s-status"
+  helm: "helm-status"

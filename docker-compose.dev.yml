@@ -1,0 +1,152 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  db:
+    image: postgres:15-alpine
+    container_name: savevideobot_db_dev
+    environment:
+      POSTGRES_DB: botdb
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+    volumes:
+      - postgres_data_dev:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - savevideobot_network
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: savevideobot_redis_dev
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data_dev:/data
+    ports:
+      - "6379:6379"
+    networks:
+      - savevideobot_network
+
+  # SaveVideoBot Application (Development)
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: savevideobot_app_dev
+    environment:
+      # Bot Configuration
+      BOT_TOKEN: ${BOT_TOKEN}
+      ADMIN_ID: ${ADMIN_ID}
+      BOT_MODE: polling
+      
+      # Database Configuration
+      POSTGRES_URL: postgresql://user:password@db:5432/botdb
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: botdb
+      
+      # Redis Configuration
+      REDIS_URL: redis://redis:6379/0
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_DB: 0
+      
+      # Server Configuration
+      HOST: 0.0.0.0
+      PORT: 8000
+      DEBUG: true
+      
+      # yt-dlp Configuration
+      YT_DLP_OPTS: --no-warnings -f best
+      MAX_FILE_SIZE: 500000000
+      DOWNLOAD_TIMEOUT: 300
+      
+      # Rate Limiting
+      RATE_LIMIT_REQUESTS: 10
+      RATE_LIMIT_WINDOW: 60
+      
+      # File Management
+      TEMP_DIR: /tmp/savevideobot
+      FILE_CLEANUP_INTERVAL: 900
+      
+      # Monitoring
+      ENABLE_METRICS: true
+      METRICS_PORT: 9090
+      
+      # Logging
+      LOG_LEVEL: DEBUG
+      LOG_FORMAT: text
+    ports:
+      - "8000:8000"
+      - "9090:9090"
+    volumes:
+      - .:/app
+      - temp_files_dev:/tmp/savevideobot
+    depends_on:
+      - db
+      - redis
+    networks:
+      - savevideobot_network
+    restart: unless-stopped
+
+  # Celery Worker (Development)
+  celery_worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: savevideobot_celery_worker_dev
+    command: celery -A app.celery_app worker --loglevel=debug --queues=downloads,cleanup
+    environment:
+      # Same environment as app service
+      BOT_TOKEN: ${BOT_TOKEN}
+      ADMIN_ID: ${ADMIN_ID}
+      POSTGRES_URL: postgresql://user:password@db:5432/botdb
+      REDIS_URL: redis://redis:6379/0
+      YT_DLP_OPTS: --no-warnings -f best
+      MAX_FILE_SIZE: 500000000
+      DOWNLOAD_TIMEOUT: 300
+      TEMP_DIR: /tmp/savevideobot
+      FILE_CLEANUP_INTERVAL: 900
+      LOG_LEVEL: DEBUG
+      LOG_FORMAT: text
+    volumes:
+      - .:/app
+      - temp_files_dev:/tmp/savevideobot
+    depends_on:
+      - db
+      - redis
+    networks:
+      - savevideobot_network
+    restart: unless-stopped
+
+  # Flower - Celery Monitoring
+  flower:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: savevideobot_flower_dev
+    command: celery -A app.celery_app flower --port=5555
+    environment:
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "5555:5555"
+    depends_on:
+      - redis
+    networks:
+      - savevideobot_network
+    restart: unless-stopped
+
+volumes:
+  postgres_data_dev:
+    driver: local
+  redis_data_dev:
+    driver: local
+  temp_files_dev:
+    driver: local
+
+networks:
+  savevideobot_network:
+    driver: bridge
