@@ -1,1 +1,110 @@
+name: Continuous Deployment
 
+on:
+  workflow_run:
+    workflows: ["CI/CD Pipeline"]
+    types:
+      - completed
+    branches: [main]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    environment: production
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Configure kubectl
+      uses: azure/k8s-set-context@v3
+      with:
+        method: kubeconfig
+        kubeconfig: ${{ secrets.KUBE_CONFIG_PRODUCTION }}
+
+    - name: Get latest image tag
+      id: get_tag
+      run: |
+        TAG=$(kubectl get deployment savevideobot-app -n savevideobot -o jsonpath='{.spec.template.spec.containers[0].image}' | cut -d':' -f2)
+        echo "tag=$TAG" >> $GITHUB_OUTPUT
+
+    - name: Deploy to production
+      run: |
+        # Update deployment with latest image
+        kubectl set image deployment/savevideobot-app app=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.get_tag.outputs.tag }} -n savevideobot
+        kubectl set image deployment/savevideobot-celery-worker celery-worker=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.get_tag.outputs.tag }} -n savevideobot
+        kubectl set image deployment/savevideobot-celery-beat celery-beat=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.get_tag.outputs.tag }} -n savevideobot
+        kubectl set image deployment/savevideobot-flower flower=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.get_tag.outputs.tag }} -n savevideobot
+        
+        # Wait for rollout to complete
+        kubectl rollout status deployment/savevideobot-app -n savevideobot --timeout=300s
+        kubectl rollout status deployment/savevideobot-celery-worker -n savevideobot --timeout=300s
+        kubectl rollout status deployment/savevideobot-celery-beat -n savevideobot --timeout=300s
+        kubectl rollout status deployment/savevideobot-flower -n savevideobot --timeout=300s
+
+    - name: Verify deployment
+      run: |
+        # Check if all pods are running
+        kubectl get pods -n savevideobot
+        
+        # Check service endpoints
+        kubectl get endpoints -n savevideobot
+        
+        # Check ingress
+        kubectl get ingress -n savevideobot
+
+    - name: Run health checks
+      run: |
+        # Wait for service to be ready
+        sleep 30
+        
+        # Get service URL
+        SERVICE_URL=$(kubectl get ingress savevideobot-ingress -n savevideobot -o jsonpath='{.spec.rules[0].host}')
+        
+        # Run health check
+        curl -f "https://$SERVICE_URL/health" || exit 1
+
+    - name: Notify successful deployment
+      uses: 8398a7/action-slack@v3
+      with:
+        status: success
+        channel: '#deployments'
+        webhook_url: ${{ secrets.SLACK_WEBHOOK }}
+        fields: repo,message,commit,author,action,eventName,ref,workflow
+        text: "🚀 SaveVideoBot successfully deployed to production!"
+
+  rollback:
+    runs-on: ubuntu-latest
+    if: ${{ github.event.workflow_run.conclusion == 'failure' }}
+    environment: production
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Configure kubectl
+      uses: azure/k8s-set-context@v3
+      with:
+        method: kubeconfig
+        kubeconfig: ${{ secrets.KUBE_CONFIG_PRODUCTION }}
+
+    - name: Rollback deployment
+      run: |
+        # Rollback to previous version
+        kubectl rollout undo deployment/savevideobot-app -n savevideobot
+        kubectl rollout undo deployment/savevideobot-celery-worker -n savevideobot
+        kubectl rollout undo deployment/savevideobot-celery-beat -n savevideobot
+        kubectl rollout undo deployment/savevideobot-flower -n savevideobot
+        
+        # Wait for rollback to complete
+        kubectl rollout status deployment/savevideobot-app -n savevideobot --timeout=300s
+
+    - name: Notify rollback
+      uses: 8398a7/action-slack@v3
+      with:
+        status: failure
+        channel: '#deployments'
+        webhook_url: ${{ secrets.SLACK_WEBHOOK }}
+        fields: repo,message,commit,author,action,eventName,ref,workflow
+        text: "⚠️ SaveVideoBot deployment failed and was rolled back!"
