@@ -1,1 +1,19 @@
-
+apiVersion: v2
+name: savevideobot
+description: A Helm chart for SaveVideoBot - Telegram bot for downloading videos
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+keywords:
+  - telegram
+  - bot
+  - video
+  - download
+  - youtube
+  - tiktok
+home: https://github.com/yourusername/savevideobot
+sources:
+  - https://github.com/yourusername/savevideobot
+maintainers:
+  - name: SaveVideoBot Team
+    email: support@savevideobot.com
