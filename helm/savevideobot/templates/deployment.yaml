@@ -1,0 +1,142 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "savevideobot.fullname" . }}-app
+  labels:
+    {{- include "savevideobot.labels" . | nindent 4 }}
+    app.kubernetes.io/component: app
+spec:
+  {{- if not .Values.autoscaling.enabled }}
+  replicas: {{ .Values.replicaCount }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "savevideobot.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: app
+  template:
+    metadata:
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "savevideobot.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: app
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "savevideobot.serviceAccountName" . }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: app
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+            - name: metrics
+              containerPort: {{ .Values.config.metricsPort }}
+              protocol: TCP
+          env:
+            - name: BOT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "savevideobot.fullname" . }}-secrets
+                  key: BOT_TOKEN
+            - name: ADMIN_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "savevideobot.fullname" . }}-secrets
+                  key: ADMIN_ID
+            - name: POSTGRES_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "savevideobot.fullname" . }}-secrets
+                  key: POSTGRES_URL
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "savevideobot.fullname" . }}-secrets
+                  key: REDIS_URL
+            - name: WEBHOOK_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "savevideobot.fullname" . }}-secrets
+                  key: WEBHOOK_SECRET
+            - name: BOT_MODE
+              value: {{ .Values.bot.mode | quote }}
+            - name: WEBHOOK_URL
+              value: {{ .Values.bot.webhookUrl | quote }}
+            - name: WEBHOOK_PATH
+              value: {{ .Values.bot.webhookPath | quote }}
+            - name: HOST
+              value: "0.0.0.0"
+            - name: PORT
+              value: "8000"
+            - name: DEBUG
+              value: "false"
+            - name: YT_DLP_OPTS
+              value: "--no-warnings -f best"
+            - name: MAX_FILE_SIZE
+              value: {{ .Values.config.maxFileSize | quote }}
+            - name: DOWNLOAD_TIMEOUT
+              value: {{ .Values.config.downloadTimeout | quote }}
+            - name: RATE_LIMIT_REQUESTS
+              value: {{ .Values.config.rateLimitRequests | quote }}
+            - name: RATE_LIMIT_WINDOW
+              value: {{ .Values.config.rateLimitWindow | quote }}
+            - name: TEMP_DIR
+              value: {{ .Values.config.tempDir | quote }}
+            - name: FILE_CLEANUP_INTERVAL
+              value: {{ .Values.config.fileCleanupInterval | quote }}
+            - name: ENABLE_METRICS
+              value: {{ .Values.config.enableMetrics | quote }}
+            - name: METRICS_PORT
+              value: {{ .Values.config.metricsPort | quote }}
+            - name: LOG_LEVEL
+              value: {{ .Values.config.logLevel | quote }}
+            - name: LOG_FORMAT
+              value: {{ .Values.config.logFormat | quote }}
+          volumeMounts:
+            - name: temp-storage
+              mountPath: {{ .Values.config.tempDir }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+      volumes:
+        - name: temp-storage
+          emptyDir:
+            sizeLimit: 1Gi
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
