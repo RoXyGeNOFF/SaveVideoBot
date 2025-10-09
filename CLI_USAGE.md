@@ -367,4 +367,3 @@ alias svb-lint='./svb lint'
 - [ADMIN_SETUP.md](ADMIN_SETUP.md) - Настройка админских функций
 - [svb-config.yaml](svb-config.yaml) - Конфигурация CLI
 - [requirements-cli.txt](requirements-cli.txt) - Зависимости CLI
-
